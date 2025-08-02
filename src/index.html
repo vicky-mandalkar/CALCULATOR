@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Animated Calculator with History Toggle</title>
+    <style>
+        :root {
+          --bg: #121212;
+          --button-bg: #1f1f1f;
+          --button-hover: #333;
+          --text-color: #eee;
+          --accent: #4caf50;
+        }
+        body {
+          background: var(--bg);
+          color: var(--text-color);
+          font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+          display: flex;
+          justify-content: center;
+          align-items: flex-start;
+          padding: 20px;
+          min-height: 100vh;
+        }
+
+        .calculator {
+          background: #222;
+          border-radius: 12px;
+          box-shadow: 0 0 15px #000;
+          width: 320px;
+          padding: 20px;
+        }
+
+        .display {
+          background: #111;
+          color: var(--text-color);
+          font-size: 2.2rem;
+          padding: 15px 20px;
+          border-radius: 8px;
+          text-align: right;
+          overflow-x: auto;
+          user-select: none;
+          margin-bottom: 12px;
+          min-height: 50px;
+        }
+
+        .buttons {
+          display: grid;
+          grid-template-columns: repeat(4, 1fr);
+          gap: 12px;
+        }
+
+        button {
+          background: var(--button-bg);
+          border: none;
+          border-radius: 8px;
+          color: var(--text-color);
+          font-size: 1.4rem;
+          padding: 18px 0;
+          cursor: pointer;
+          box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+          transition: background 0.3s ease, transform 0.15s ease;
+        }
+
+        button:active {
+          transform: scale(0.9);
+          background: var(--accent);
+          color: #000;
+        }
+
+        button.operator {
+          color: var(--accent);
+        }
+
+        .history-toggle {
+          background: var(--accent);
+          color: #000;
+          font-weight: 600;
+          border-radius: 8px;
+          padding: 10px 15px;
+          margin: 15px 0 8px;
+          width: 100%;
+          cursor: pointer;
+          user-select: none;
+          transition: background 0.3s ease;
+        }
+        .history-toggle:hover {
+          background: #3db64f;
+        }
+
+        .history {
+          background: #1a1a1a;
+          border-radius: 8px;
+          max-height: 0;
+          overflow: hidden;
+          padding: 0 15px;
+          font-size: 0.9rem;
+          color: var(--text-color);
+          transition: max-height 0.4s ease, padding 0.4s ease;
+        }
+        .history.show {
+          max-height: 180px; /* Enough to show items */
+          padding: 12px 15px;
+          overflow-y: auto;
+        }
+
+        .history h3 {
+          margin: 0 0 8px 0;
+          font-weight: 600;
+          color: var(--accent);
+        }
+
+        .history-item {
+          margin-bottom: 6px;
+          border-bottom: 1px solid #333;
+          padding-bottom: 6px;
+        }
+
+        .history-expression {
+          color: #bbb;
+        }
+
+        .history-result {
+          color: var(--accent);
+          font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<div class="calculator">
+    <div id="display" class="display">0</div>
+    <div class="buttons">
+        <button class="operator" data-action="clear">C</button>
+        <button data-action="backspace">⌫</button>
+        <button class="operator" data-action="/">÷</button>
+        <button class="operator" data-action="*">×</button>
+
+        <button data-value="7">7</button>
+        <button data-value="8">8</button>
+        <button data-value="9">9</button>
+        <button class="operator" data-action="-">−</button>
+
+        <button data-value="4">4</button>
+        <button data-value="5">5</button>
+        <button data-value="6">6</button>
+        <button class="operator" data-action="+">+</button>
+
+        <button data-value="1">1</button>
+        <button data-value="2">2</button>
+        <button data-value="3">3</button>
+        <button data-action="equals" style="grid-row: span 2; background: var(--accent); color:#000;">=</button>
+
+        <button data-value="0" style="grid-column: span 2;">0</button>
+        <button data-value=".">.</button>
+    </div>
+
+    <button class="history-toggle" id="toggle-history-btn">Show History</button>
+
+    <div class="history" id="history">
+        <h3>History</h3>
+        <div id="history-list"></div>
+    </div>
+</div>
+
+<script>
+    const display = document.getElementById('display');
+    const historyList = document.getElementById('history-list');
+    const historySection = document.getElementById('history');
+    const toggleHistoryBtn = document.getElementById('toggle-history-btn');
+
+    let currentInput = '';
+    let history = [];
+    let historyVisible = false;
+
+    function updateDisplay() {
+      display.textContent = currentInput || '0';
+    }
+
+    function addToHistory(expression, result) {
+      history.push({expression, result});
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = '';
+      for (let i = history.length - 1; i >= 0; i--) {
+        const item = history[i];
+        const div = document.createElement('div');
+        div.classList.add('history-item');
+        div.innerHTML = `<div class="history-expression">${item.expression}</div><div class="history-result">= ${item.result}</div>`;
+        historyList.appendChild(div);
+      }
+    }
+
+    function calculate(expression) {
+      try {
+        let exp = expression.replace(/×/g, '*').replace(/÷/g, '/');
+        let result = Function('"use strict";return (' + exp + ')')();
+        if (result === Infinity || result === -Infinity) throw "Divide by zero";
+        return result;
+      } catch {
+        return 'Error';
+      }
+    }
+
+    document.querySelectorAll('.buttons button').forEach(button => {
+      button.addEventListener('click', () => {
+        const val = button.getAttribute('data-value');
+        const action = button.getAttribute('data-action');
+
+        if (val !== null) {
+          if (val === '.' && currentInput.includes('.')) {
+            const lastNum = currentInput.split(/[\+\-\*\/]/).pop();
+            if (lastNum.includes('.')) return;
+          }
+          currentInput += val;
+          updateDisplay();
+        } else if (action !== null) {
+          switch (action) {
+            case 'clear':
+              currentInput = '';
+              updateDisplay();
+              break;
+            case 'backspace':
+              currentInput = currentInput.slice(0, -1);
+              updateDisplay();
+              break;
+            case '=':
+            case 'equals':
+              if (!currentInput) return;
+              const res = calculate(currentInput);
+              if (res !== 'Error') {
+                addToHistory(currentInput, res);
+                currentInput = res.toString();
+                updateDisplay();
+                // Auto show history when calculated
+                if (!historyVisible) toggleHistory();
+              } else {
+                display.textContent = 'Error';
+                currentInput = '';
+              }
+              break;
+            case '+':
+            case '-':
+            case '*':
+            case '/':
+              if (!currentInput) return;
+              if (/[+\-*/]$/.test(currentInput)) {
+                currentInput = currentInput.slice(0, -1) + action;
+              } else {
+                currentInput += action;
+              }
+              updateDisplay();
+              break;
+          }
+        }
+      });
+    });
+
+    function toggleHistory() {
+      historyVisible = !historyVisible;
+      if (historyVisible) {
+        historySection.classList.add('show');
+        toggleHistoryBtn.textContent = 'Hide History';
+      } else {
+        historySection.classList.remove('show');
+        toggleHistoryBtn.textContent = 'Show History';
+      }
+    }
+
+    toggleHistoryBtn.addEventListener('click', toggleHistory);
+</script>
+</body>
+</html>
